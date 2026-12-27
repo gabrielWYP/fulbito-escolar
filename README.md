@@ -65,7 +65,25 @@ docker run -d --rm -p 127.0.0.1:8080:8080 \
 
 La imagen escucha en `0.0.0.0:8080`, corre como usuario no-root (uid/gid 10001)
 y es compatible con `readOnlyRootFilesystem` (solo escribe en `DATA_DIR` y
-`/tmp`). `GET /health` devuelve `{"status":"ok"}` y verifica el acceso a la BD.
+`/tmp`). `GET /health` devuelve `{"status":"ok"}` y verifica el acceso a la BD
+(`503` con `{"status":"error"}` si falla). El `HEALTHCHECK` usa un probe
+portable en Python (`urllib`), porque la imagen no incluye `curl`/`wget`.
+
+En CI la imagen se compila de forma nativa para `linux/arm64` (el nodo K3S es
+ARM64) y se publica en GHCR como `ghcr.io/gabrielwyp/fulbito-escolar` con tag
+inmutable `main-<sha corto>` (con SBOM y provenance). En producción corre detrás
+de un reverse proxy (Traefik → Cloudflare) y honra las cabeceras `X-Forwarded-*`.
+
+## CI/CD y despliegue
+
+- **CI** (`.github/workflows/ci.yml`): en cada push a `main` y cada PR se instala
+  Python 3.12 con las dependencias de desarrollo y se ejecutan `ruff check .` y
+  `pytest -q`.
+- **Despliegue a K3S** (`.github/workflows/deploy-k3s.yml`): tras un CI exitoso
+  en `main` (o manual con `workflow_dispatch`), construye la imagen arm64 en un
+  runner ARM64 nativo (sin QEMU), la publica en GHCR con tag inmutable y delega
+  el despliegue al workflow reutilizable
+  `gabrielwyp/K3S_Infra/.github/workflows/deploy-fulbito.yml@main`.
 
 ## Variables de entorno
 
